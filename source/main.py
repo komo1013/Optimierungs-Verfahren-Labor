@@ -5,7 +5,6 @@ import scipy as sp
 from scipy.optimize import minimize
 from scipy.integrate import cumulative_trapezoid
 from scipy.interpolate import PchipInterpolator
-import gmsh
 import splines
 import matplotlib.pyplot as plt
 from intersect import intersection
@@ -13,6 +12,7 @@ from helper import plot_spline_2d
 import random
 from numpy import pi as PI
 import time
+import secrets
 import sys
 
 start = time.perf_counter() # starting with a Timestamp to measure the time it takes to run the code
@@ -35,11 +35,67 @@ DEBUGGING_EVALUATE = False          # Boolean to turn on/off printing of debuggi
 F_VAR = 0.4
 MAX_GEN = 400
 TARGET = 10
+SHOW_IMPROV =True
 CR = 0.7
 rng = np.random.default_rng(42)
 circle_radius = np.sqrt(MAX_CONNECTOR_LENGTH**2 - TRACK_HEIGHT**2)
-
+global i
+i = 0
 '''Defining functions'''
+
+def shape_creator(points_number):
+    # Ein eingangiger Parameter t, 2 Ausgänge x(t) und y(t)
+    t = np.linspace(0, 2*np.pi, points_number)
+    # x = [(2+np.sin(5*t))*np.cos(t), (2+np.sin(5*t))*np.sin(t)]
+    # x = t*[np.cos(t), np.sin(t)]
+    x = [20*np.sin(t) ,10 * np.cos(t)]
+    x_1 = x[0].reshape(-1, 1)
+    x_2 = x[1].reshape(-1, 1)
+    p = np.hstack((x_1, x_2))
+    p= p[:-1]
+
+    return p
+
+def point_changer(p_original,level):
+    p_neu = np.empty((0, 2))
+    print("p_original: ", p_original)
+    print("level: ", level)
+    print("range(len(p_original)): ", range(len(p_original)))
+    if(level == 1):
+        for i in range(len(p_original)):
+            rand_sighn = secrets.randbits(1)
+            print("rand_sighn: ", rand_sighn)
+            if rand_sighn == 0:
+                p_neu = np.append(p_neu, [(p_original[i][0], p_original[i][1]+(secrets.randbits(3))*2)])
+            else:
+                p_neu = np.append(p_neu, [(p_original[i][0], p_original[i][1]-(secrets.randbits(3))*2)])
+    elif(level == 2):
+        print("entering level 2")
+        for i in range(len(p_original)):
+            input("Press Enter to continue...")
+            rand_sighn = secrets.randbits(2)
+            print("rand_sighn: ", rand_sighn)
+            print("p_neu: ", p_neu)
+            if rand_sighn == 0:
+                p_neu = np.append(p_neu, [(p_original[i][0]+(secrets.randbits(3))*2, p_original[i][1]+(secrets.randbits(3))*2)], axis=0)   
+            elif rand_sighn == 1:
+                p_neu = np.append(p_neu, [(p_original[i][0]-(secrets.randbits(3))*2, p_original[i][1]+(secrets.randbits(3))*2)], axis=0)
+            elif rand_sighn == 2:
+                p_neu = np.append(p_neu, [(p_original[i][0]-(secrets.randbits(3))*2, p_original[i][1]-(secrets.randbits(3))*2)], axis=0)
+            else:
+                p_neu = np.append(p_neu, [(p_original[i][0]+(secrets.randbits(3))*2, p_original[i][1]-(secrets.randbits(3))*2)], axis=0)
+            
+    print("p_neu: ", p_neu)
+    return p_neu,p_original
+
+def reorder_points(track):
+    ordered_track = np.empty((0, 2))
+    for i in np.arange(0, len(track),2):
+        ordered_track = np.append(ordered_track, [(track[i], track[i+1])], axis=0)
+        print("ordered_track: ", ordered_track)
+    print("ordered_track: ", ordered_track)
+    input("Press Enter to continue after ordering track...")
+    return ordered_track
 
 def get_random_track(debug_info = True, max_radius = MAX_RADIUS, min_radius = MIN_RADIUS, max_angle = MAX_ANGLE, max_knots = MAX_KNOTS, max_deviation = MAX_DEVIATION):
     vertices = np.array([[0,0]])
@@ -266,11 +322,21 @@ def crossover_T_vec(agent_v, student_agent):
             agent_T = np.append(agent_T, student_agent[i])
     return agent_T
 
-def evaluate_new_agent(anchor_points, s1, g, polys, boxes, circle_radius, distance_interpolator):
-    crossings = np.unique(mo_function(s1, g, polys, boxes, anchor_points, circle_radius))
+def evaluate_new_agent(anchor_points, s1, g, polys, boxes, circle_radius, distance_interpolator,gen):
+    global i
+    i += 1
+    if i< 10:
+        print(f"Generation {gen}: Evaluating new agent with anchor points: {anchor_points}")
+        crossings = np.unique(mo_function(s1, g, polys, boxes, anchor_points, circle_radius,plotten=True))
+    elif i==10:
+        input("Press Enter to continue...")
+        crossings = np.unique(mo_function(s1, g, polys, boxes, anchor_points, circle_radius,plotten=True))
+    else:
+        crossings = np.unique(mo_function(s1, g, polys, boxes, anchor_points, circle_radius))
+        # input("Press Enter to continue...")
     return get_fitness(crossings, distance_interpolator, s1, anchor_points)
 
-def de_generation(pop, fit, F, CR, rng, lower, upper, s1, g, polys, boxes, circle_radius, distance_interpolator):
+def de_generation(pop, fit, F, CR, rng, lower, upper, s1, g, polys, boxes, circle_radius, distance_interpolator,gen):
     N, n, _ = pop.shape
     for i in range(N):
         others = [j for j in range(N) if j != i]
@@ -283,7 +349,7 @@ def de_generation(pop, fit, F, CR, rng, lower, upper, s1, g, polys, boxes, circl
         trial = np.where(mask, v, pop[i])
         trial = np.clip(trial, lower, upper)           # Grenzen
 
-        f_trial = evaluate_new_agent(trial, s1, g, polys, boxes, circle_radius, distance_interpolator)
+        f_trial = evaluate_new_agent(trial, s1, g, polys, boxes, circle_radius, distance_interpolator,gen)
         if f_trial <= fit[i]:                          # Selektion
             pop[i] = trial
             fit[i] = f_trial
@@ -298,10 +364,32 @@ def check_optimization_completion(fitnesses):
     else:
         return False, None
 
-'All of these only need to run once per spline'
 def main():
-    track = get_random_track(debug_info=False)
-    s1 = splines.CatmullRom(track, endconditions='closed')
+    'All of these only need to run once per spline'
+    a = input("choose a methode for generating the spline:\n1: random track\n2: user defined track\n")
+    if a == "1":
+        track = get_random_track(debug_info=False)
+    elif a == "2":
+        num_points = int(input("Enter the number of points for the user-defined track: \n"))
+        track = shape_creator(num_points)
+        print("track:", track)
+        # input("Press Enter to continue...")
+        track, track_original = point_changer(track, int(input("Enter the level of change for the track (1 or 2): \n")))
+        # track = reorder_points(track)
+    else:
+        print("Invalid input")
+        exit()
+
+    print("track finished:", track)
+    print("shape_track:", track.shape)
+    
+    # print("Error: The track must have at least 2 dimensions (x and y coordinates).")
+    # track = reorder_points(track)
+    # input("Press Enter to continue...")
+    s1  = splines.CatmullRom(track, endconditions='closed')
+
+
+
     total_track_length = s1.grid[-1] - s1.grid[0]
     distance_interpolator = get_distance_interpolator(s1)
     g, polys = segment_polynomials(s1)
@@ -318,6 +406,7 @@ def main():
     plt.title(f"Track with {NUM_ANCHORS} anchors")
     plt.ion()
     plt.show()
+    input("Press Enter to continue...")
     best_of_all = np.array([])
     for i in np.arange(0,NUM_ANCHORS.size):
     # for i in np.arange(0,2):
@@ -336,13 +425,21 @@ def main():
         pop, fit = Agent_state_vectors, Agents_list_fitnesses
 
         for gen in range(MAX_GEN):
+            
             pop, fit = de_generation(pop, fit, F=F_VAR, CR=CR, rng=rng, lower=lower, upper=upper,s1=s1, g=g, polys=polys, 
-                                     boxes=boxes, circle_radius=circle_radius, distance_interpolator=distance_interpolator)
+                                     boxes=boxes, circle_radius=circle_radius, distance_interpolator=distance_interpolator,gen=gen)
             print(f"Anker {NUM_ANCHORS[i]}, Generation {gen}: beste Fitness {fit.min():.3f}")
             if fit.min() < TARGET:
                 hit_target = True
-                break
-
+                if gen < 50:
+                    print("Target reached in generation ", gen)
+                    if fit.min()< (TARGET*3/4):
+                        print("Target reached in generation ", gen, " with fitness ", fit.min())
+                        break
+                    else:
+                        continue
+                else:
+                    break
         Agent_state_vectors, Agents_list_fitnesses = pop, fit
         idx_best_fitness = np.argmin(fit)
 

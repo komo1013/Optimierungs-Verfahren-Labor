@@ -3,6 +3,7 @@ import secrets
 
 import matplotlib.pyplot as plt
 import numpy as np
+# from source.main import mo_function, segment_boxes , segment_polynomials
 np.set_printoptions(precision=4)
 
 import splines
@@ -27,6 +28,7 @@ def point_changer(p_original,level):
     if(level == 1):
         for i in range(len(p_original)):
             p_neu.append((p_original[i][0], p_original[i][1]+(secrets.randbits(3))*2))
+            print("p_neu: ", p_neu)
     if(level == 2):
         for i in range(len(p_original)):
             p_neu.append((p_original[i][0]+(secrets.randbits(3))*2, p_original[i][1]+(secrets.randbits(3))*2))        
@@ -35,7 +37,7 @@ def point_changer(p_original,level):
 def plot_spline(spline, label=None):
 
     fig, ax = plt.subplots()
-    ax.axes(equal=True)
+    # ax.axes(equal=True)
     for i in range(len(spline)):
         plot_spline_2d(spline[i], ax=ax, label=label[i])
 
@@ -69,7 +71,7 @@ def plot_tangent(spline, label=None):
     plt.show()
     return 0
 
-def save_spline(spline,label):
+def save_spline(spline,label,ax=None):
     output_dir = os.path.join(os.path.dirname(__file__), 'Possible_curves')
     os.makedirs(output_dir, exist_ok=True)
     for i in range(len(spline)):
@@ -101,7 +103,10 @@ def main():
     p1_changed, p1_original = point_changer(p1*5, int(input("Enter the level of change for p1 (1 or 2): \n")))
     p2_changed,p2_original = point_changer(p2, int(input("Enter the level of change for p2 (1 or 2): \n")))
     # print("p1_changed:", p1_changed)
-
+    print("p2_changed:", p2_changed)
+    # print("p1_original:", p1_original)
+    # print("p2_original:", p2_original)
+    input("Press Enter to continue...")
     s1_0 = splines.CatmullRom(p1_original, endconditions='closed')
     s2_0= splines.CatmullRom(p2_original, endconditions='closed')
     
@@ -110,10 +115,14 @@ def main():
     
     spline_p1 = [s1_0, s1]
     label_unchanged = ['original Catmull-Rom Spline', 'changed Catmull-Rom Spline']
-    
+    # plot_spline(spline_p1, label=label_unchanged)
     spline_p2 = [s2_0, s2]
     label = ['original_ellipse-spline', 'changed_ellipse-spline']
+    # plot_spline(spline_p2, label=label)
+    # g, polys = segment_polynomials(s2)
+    # boxes = segment_boxes(polys)
 
+    # mo_function(s2, g, polys,boxes)
     spline = np.vstack((spline_p1, spline_p2))
     label = np.vstack((label_unchanged, label))
     for i in range(len(spline)):
