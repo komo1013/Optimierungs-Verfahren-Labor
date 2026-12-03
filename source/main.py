@@ -37,7 +37,9 @@ MAX_GEN = 400
 TARGET = 10
 SHOW_IMPROV =True
 CR = 0.7
-rng = np.random.default_rng(42)
+MAX_AGENTS = 30
+
+rng = np.random.default_rng(42)        # Zufallszahlengenerator
 circle_radius = np.sqrt(MAX_CONNECTOR_LENGTH**2 - TRACK_HEIGHT**2)
 global i
 i = 0
@@ -48,11 +50,12 @@ def shape_creator(points_number):
     t = np.linspace(0, 2*np.pi, points_number)
     # x = [(2+np.sin(5*t))*np.cos(t), (2+np.sin(5*t))*np.sin(t)]
     # x = t*[np.cos(t), np.sin(t)]
-    x = [20*np.sin(t) ,10 * np.cos(t)]
+    x = [10*np.sin(t) ,5 * np.cos(t)]
     x_1 = x[0].reshape(-1, 1)
     x_2 = x[1].reshape(-1, 1)
     p = np.hstack((x_1, x_2))
     p= p[:-1]
+    print("p: ", p)
 
     return p
 
@@ -60,42 +63,42 @@ def point_changer(p_original,level):
     p_neu = np.empty((0, 2))
     print("p_original: ", p_original)
     print("level: ", level)
-    print("range(len(p_original)): ", range(len(p_original)))
+    print("len ", range(len(p_original)))
     if(level == 1):
         for i in range(len(p_original)):
             rand_sighn = secrets.randbits(1)
             print("rand_sighn: ", rand_sighn)
             if rand_sighn == 0:
-                p_neu = np.append(p_neu, [(p_original[i][0], p_original[i][1]+(secrets.randbits(3))*2)])
+                p_neu = np.append(p_neu, [(p_original[i][0], p_original[i][1]+(secrets.randbits(3))*1.5)], axis=0)
             else:
-                p_neu = np.append(p_neu, [(p_original[i][0], p_original[i][1]-(secrets.randbits(3))*2)])
+                p_neu = np.append(p_neu, [(p_original[i][0], p_original[i][1]-(secrets.randbits(3))*1.5)], axis=0)
     elif(level == 2):
         print("entering level 2")
         for i in range(len(p_original)):
-            input("Press Enter to continue...")
+            # input("Press Enter to continue...")
             rand_sighn = secrets.randbits(2)
-            print("rand_sighn: ", rand_sighn)
-            print("p_neu: ", p_neu)
+            # print("rand_sighn: ", rand_sighn)
+            # print("p_neu: ", p_neu)
             if rand_sighn == 0:
-                p_neu = np.append(p_neu, [(p_original[i][0]+(secrets.randbits(3))*2, p_original[i][1]+(secrets.randbits(3))*2)], axis=0)   
+                p_neu = np.append(p_neu, [(p_original[i][0]+(secrets.randbits(3))*1.5, p_original[i][1]+(secrets.randbits(3))*1.5)], axis=0)   
             elif rand_sighn == 1:
-                p_neu = np.append(p_neu, [(p_original[i][0]-(secrets.randbits(3))*2, p_original[i][1]+(secrets.randbits(3))*2)], axis=0)
+                p_neu = np.append(p_neu, [(p_original[i][0]-(secrets.randbits(3))*1.5, p_original[i][1]+(secrets.randbits(3))*1.5)], axis=0)
             elif rand_sighn == 2:
-                p_neu = np.append(p_neu, [(p_original[i][0]-(secrets.randbits(3))*2, p_original[i][1]-(secrets.randbits(3))*2)], axis=0)
+                p_neu = np.append(p_neu, [(p_original[i][0]-(secrets.randbits(3))*1.5, p_original[i][1]-(secrets.randbits(3))*1.5)], axis=0)
             else:
-                p_neu = np.append(p_neu, [(p_original[i][0]+(secrets.randbits(3))*2, p_original[i][1]-(secrets.randbits(3))*2)], axis=0)
+                p_neu = np.append(p_neu, [(p_original[i][0]+(secrets.randbits(3))*1.5, p_original[i][1]-(secrets.randbits(3))*1.5)], axis=0)
             
     print("p_neu: ", p_neu)
     return p_neu,p_original
 
-def reorder_points(track):
-    ordered_track = np.empty((0, 2))
-    for i in np.arange(0, len(track),2):
-        ordered_track = np.append(ordered_track, [(track[i], track[i+1])], axis=0)
-        print("ordered_track: ", ordered_track)
-    print("ordered_track: ", ordered_track)
-    input("Press Enter to continue after ordering track...")
-    return ordered_track
+# def reorder_points(track):
+#     ordered_track = np.empty((0, 2))
+#     for i in np.arange(0, len(track),2):
+#         ordered_track = np.append(ordered_track, [(track[i], track[i+1])], axis=0)
+#         print("ordered_track: ", ordered_track)
+#     print("ordered_track: ", ordered_track)
+#     input("Press Enter to continue after ordering track...")
+#     return ordered_track
 
 def get_random_track(debug_info = True, max_radius = MAX_RADIUS, min_radius = MIN_RADIUS, max_angle = MAX_ANGLE, max_knots = MAX_KNOTS, max_deviation = MAX_DEVIATION):
     vertices = np.array([[0,0]])
@@ -306,7 +309,7 @@ def create_multiple_agents(anchor_number, s1, g, polys, boxes, circle_radius, di
         print("Fitness: ", fitness)
         fitnesses = np.append(fitnesses, fitness)  
         state_vectors = np.append(state_vectors, state_vector)  
-        if len(fitnesses) >= 30:
+        if len(fitnesses) >= MAX_AGENTS:
             break
         
     return fitnesses, state_vectors
@@ -316,7 +319,7 @@ def crossover_T_vec(agent_v, student_agent):
     # print("CR_r: ", CR_r)
     agent_T =np.array([])
     for i in np.arange(0,agent_v.size):
-        if CR_r[i] < 0.7:
+        if CR_r[i] < CR:
             agent_T = np.append(agent_T, agent_v[0][i])
         else:
             agent_T = np.append(agent_T, student_agent[i])
@@ -325,44 +328,38 @@ def crossover_T_vec(agent_v, student_agent):
 def evaluate_new_agent(anchor_points, s1, g, polys, boxes, circle_radius, distance_interpolator,gen):
     global i
     i += 1
-    if i< 10:
+    if (i%10 == 0) and i < 100 and SHOW_IMPROV:
         print(f"Generation {gen}: Evaluating new agent with anchor points: {anchor_points}")
         crossings = np.unique(mo_function(s1, g, polys, boxes, anchor_points, circle_radius,plotten=True))
-    elif i==10:
-        input("Press Enter to continue...")
+    elif i== 100 and SHOW_IMPROV:
         crossings = np.unique(mo_function(s1, g, polys, boxes, anchor_points, circle_radius,plotten=True))
+        input("Press Enter to continue...")
     else:
         crossings = np.unique(mo_function(s1, g, polys, boxes, anchor_points, circle_radius))
         # input("Press Enter to continue...")
     return get_fitness(crossings, distance_interpolator, s1, anchor_points)
 
 def de_generation(pop, fit, F, CR, rng, lower, upper, s1, g, polys, boxes, circle_radius, distance_interpolator,gen):
-    N, n, _ = pop.shape
+    N, n, _ = pop.shape                                 # Anzahl der Agenten, Anzahl der Anker, 2D-Koordinaten
     for i in range(N):
-        others = [j for j in range(N) if j != i]
-        a, b, c = rng.choice(others, size=3, replace=False)
+        others = [j for j in range(N) 
+                  if j != i
+                 ]
+        a, b, c = rng.choice(others, size=3, replace=False) # Drei verschiedene Agenten auswählen
 
         v = pop[a] + F * (pop[b] - pop[c])            # Mutation, Form (n, 2)
 
         mask = rng.random((n, 2)) < CR                 # Crossover pro Komponente
         mask[rng.integers(n), rng.integers(2)] = True  # mindestens eine aus v
-        trial = np.where(mask, v, pop[i])
+        trial = np.where(mask, v, pop[i])              # Trial-Vektor
         trial = np.clip(trial, lower, upper)           # Grenzen
 
         f_trial = evaluate_new_agent(trial, s1, g, polys, boxes, circle_radius, distance_interpolator,gen)
         if f_trial <= fit[i]:                          # Selektion
             pop[i] = trial
             fit[i] = f_trial
+        
     return pop, fit
-
-def check_optimization_completion(fitnesses):
-    print("check_optimization_completion")
-    if np.min(fitnesses) < 10:
-        idx_best_fitness = np.argmin(fitnesses)
-        print("best idx: ", idx_best_fitness)
-        return True, idx_best_fitness
-    else:
-        return False, None
 
 def main():
     'All of these only need to run once per spline'
@@ -373,9 +370,7 @@ def main():
         num_points = int(input("Enter the number of points for the user-defined track: \n"))
         track = shape_creator(num_points)
         print("track:", track)
-        # input("Press Enter to continue...")
         track, track_original = point_changer(track, int(input("Enter the level of change for the track (1 or 2): \n")))
-        # track = reorder_points(track)
     else:
         print("Invalid input")
         exit()
@@ -383,12 +378,7 @@ def main():
     print("track finished:", track)
     print("shape_track:", track.shape)
     
-    # print("Error: The track must have at least 2 dimensions (x and y coordinates).")
-    # track = reorder_points(track)
-    # input("Press Enter to continue...")
     s1  = splines.CatmullRom(track, endconditions='closed')
-
-
 
     total_track_length = s1.grid[-1] - s1.grid[0]
     distance_interpolator = get_distance_interpolator(s1)
@@ -403,11 +393,16 @@ def main():
     ax.axis('equal')
     ax.grid()
     plot_spline_2d(s1, ax=ax,dots_per_second=30)
-    plt.title(f"Track with {NUM_ANCHORS} anchors")
+    plt.title(f"Track")
     plt.ion()
     plt.show()
-    input("Press Enter to continue...")
+    print("Track plotted, now press Enter to continue to the optimization or q to quit")
+    a = input("Press Enter to continue...")
+    if a == "q":
+        plt.close()
+        sys.exit()
     best_of_all = np.array([])
+    better_target_reached = np.array([])
     for i in np.arange(0,NUM_ANCHORS.size):
     # for i in np.arange(0,2):
         print(f"Processing {NUM_ANCHORS[i]} anchors")
@@ -434,12 +429,16 @@ def main():
                 if gen < 50:
                     print("Target reached in generation ", gen)
                     if fit.min()< (TARGET*3/4):
+                        better_target_reached = np.append(better_target_reached, True)
                         print("Target reached in generation ", gen, " with fitness ", fit.min())
                         break
                     else:
+                        better_target_reached = np.append(better_target_reached, False)
                         continue
                 else:
+                    better_target_reached = np.append(better_target_reached, False)
                     break
+                
         Agent_state_vectors, Agents_list_fitnesses = pop, fit
         idx_best_fitness = np.argmin(fit)
 
@@ -461,6 +460,8 @@ def main():
 
     for i in np.arange(0,best_of_all.size):
         print(f"{NUM_ANCHORS[i]} anchors best fitness is: ", best_of_all[i])
+        if len(better_target_reached) > i:
+            print("Better target reached: ", better_target_reached[i])
 
     print("Best fitness: ", np.min(best_of_all))
     min_idx = np.argmin(best_of_all)
@@ -468,14 +469,9 @@ def main():
     print("Best fitness: ", np.max(best_of_all))
     max_idx = np.argmax(best_of_all)
     print("Anchor number with worst fitness: ", NUM_ANCHORS[max_idx])
+    print("Time for each anchor number: ", time_mv)
 
 
-
-    # all_crossing_times = mo_function(s1, g, polys, boxes, anchor_points, circle_radius)
-    # all_crossing_times = np.unique(all_crossing_times, sorted=True)
-    # fitness = get_fitness(all_crossing_times, distance_interpolator, s1, anchor_points)
-    # state_vector = np.ndarray.flatten(anchor_points)
-    # end_mv = time.perf_counter()
 
 if __name__ == "__main__":
     main()
